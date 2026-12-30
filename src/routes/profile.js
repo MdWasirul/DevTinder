@@ -1,4 +1,5 @@
 const express = require("express");
+const bcrypt = require("bcrypt");
 const profileRouter = express.Router();
 const User = require("../models/user");
 const { userAuth } = require("../middleware/auth");
@@ -54,6 +55,46 @@ profileRouter.patch("/profile/edit", userAuth, async (req, res) => {
         res.status(400).send("ERROR :" + err.message);
     }
 
+})
+//update profile password
+profileRouter.patch("/profile/change-password", userAuth, async (req, res) => {
+    try {
+        const { currentPassword, newPassword, confirmPassword } = req.body;
+        if (!currentPassword || !newPassword || !confirmPassword) {
+            return res.status(400).json({
+                message: "All fields are required"
+            });
+        }
+        if (newPassword !== confirmPassword) {
+            return res.status(400).json({
+                message: "Passwords do not match"
+            });
+        }
+        const user = req.user;
+        console.log(user); //loggedIn user
+        const isPasswordValid = await bcrypt.compare(currentPassword, user.password)
+        if (!isPasswordValid) {
+            return res.status(400).json({
+                message: "Incorrect current password"
+            });
+        }
+        if (newPassword.length < 8) {
+            return res.status(400).json({
+                message: "Password must be at least 8 characters"
+            });
+        }
+        const hashedPassword = await bcrypt.hash(newPassword, 10);
+        user.password = hashedPassword;
+        await user.save();
+        return res.status(400).json({
+            message: "Password changed Successfully"
+        });
+
+    } catch (err) {
+        return res.status(500).json({
+            message: "Something went wrong"
+        });
+    }
 })
 
 module.exports = profileRouter;
